@@ -22,6 +22,7 @@ export namespace Skill {
   const EXTERNAL_DIRS = [".claude", ".agents"]
   const EXTERNAL_SKILL_PATTERN = "skills/**/SKILL.md"
   const OPENCODE_SKILL_PATTERN = "{skill,skills}/**/SKILL.md"
+  const AGENT_SKILL_PATTERN = ".agents/skills/**/SKILL.md"
   const SKILL_PATTERN = "**/SKILL.md"
 
   export const Info = z.object({
@@ -161,6 +162,9 @@ export namespace Skill {
     const configDirs = yield* config.directories()
     for (const dir of configDirs) {
       yield* scan(state, bus, dir, OPENCODE_SKILL_PATTERN)
+      if (dir === Flag.OPENCODE_CONFIG_DIR) {
+        yield* scan(state, bus, dir, AGENT_SKILL_PATTERN, { dot: true })
+      }
     }
 
     const cfg = yield* config.get()

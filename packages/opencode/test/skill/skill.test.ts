@@ -42,6 +42,21 @@ const withHome = <A, E, R>(home: string, self: Effect.Effect<A, E, R>) =>
       }),
   )
 
+const withConfig = <A, E, R>(dir: string, self: Effect.Effect<A, E, R>) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => {
+      const prev = process.env.OPENCODE_CONFIG_DIR
+      process.env.OPENCODE_CONFIG_DIR = dir
+      return prev
+    }),
+    () => self,
+    (prev) =>
+      Effect.sync(() => {
+        if (prev === undefined) delete process.env.OPENCODE_CONFIG_DIR
+        else process.env.OPENCODE_CONFIG_DIR = prev
+      }),
+  )
+
 describe("skill", () => {
   it.live("discovers skills from .opencode/skill/ directory", () =>
     provideTmpdirInstance(
@@ -249,6 +264,39 @@ description: A skill in the .agents/skills directory.
           const item = list.find((x) => x.name === "agent-skill")
           expect(item).toBeDefined()
           expect(item!.location).toContain(path.join(".agents", "skills", "agent-skill", "SKILL.md"))
+        }),
+      { git: true },
+    ),
+  )
+
+  it.live("discovers skills from OPENCODE_CONFIG_DIR/.agents/skills/", () =>
+    provideTmpdirInstance(
+      (dir) =>
+        Effect.gen(function* () {
+          const cfg = path.join(dir, "config")
+          yield* Effect.promise(() =>
+            Bun.write(
+              path.join(cfg, ".agents", "skills", "cfg-agent-skill", "SKILL.md"),
+              `---
+name: cfg-agent-skill
+description: A skill from OPENCODE_CONFIG_DIR/.agents/skills.
+---
+
+# Config Agent Skill
+`,
+            ),
+          )
+
+          yield* withConfig(
+            cfg,
+            Effect.gen(function* () {
+              const skill = yield* Skill.Service
+              const list = yield* skill.all()
+              const item = list.find((x) => x.name === "cfg-agent-skill")
+              expect(item).toBeDefined()
+              expect(item!.location).toContain(path.join("config", ".agents", "skills", "cfg-agent-skill", "SKILL.md"))
+            }),
+          )
         }),
       { git: true },
     ),
